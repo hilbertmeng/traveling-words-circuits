@@ -14,7 +14,7 @@ Built as the open-source companion to our deep-dive article ***"From Mechanistic
 
 1. **Unit-Hypersphere Geometry (*Traveling Words*)**
    - Visualize how residual writes push hidden states off the unit hypersphere $S^{D-1}$ and Pre-RMSNorm pulls them radially back toward the target token.
-   - Compare **Global 3D Spherical PCA** vs. a **Centered Contrastive Subspace** ($\operatorname{span}\{u_c - \bar{u}\}$) that removes the shared semantic background.
+   - Compare **Global 3D Spherical PCA** vs. a **Centered Contrastive Subspace** ($\mathrm{span}\{u_c - \bar{u}\}$) that removes the shared semantic background.
 2. **Multi-Token Trajectories & Cross-Token KV-Cache Flow**
    - Overlay earlier tokens' residual trajectories on the same sphere and trace lifted cross-token OV writes (e.g., `L26H10` pulling key KV from `"Germany"` with attention `0.90`).
 3. **Exact RoPE-Aware Backward Attribution (`O → V → Q → K`)**
