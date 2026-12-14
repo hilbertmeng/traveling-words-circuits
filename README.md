@@ -47,13 +47,13 @@ Built as the open-source companion to our deep-dive article ***"From Mechanistic
 ## Quickstart
 
 ### 1. Try Online (Zero Setup)
-- **Interactive Static Web App (GitHub Pages)**: Zero-backend translucent 3D hyperspheres (`docs/index.html`) covering 8 verified `SmolLM2-360M` circuits, with optional context-token trajectory overlays, lifted cross-token KV-cache arcs, layer playback, and live causal head-ablation comparisons.
-- **Google Colab (Run Any Custom Prompt)**: Open `notebooks/smollm2_circuits_colab.ipynb` in Colab (runs in ~1s per prompt on free CPU or T4 GPU).
+- **Interactive Static Web App (GitHub Pages)**: [**hilbertmeng.github.io/traveling-words-circuits**](https://hilbertmeng.github.io/traveling-words-circuits/) — zero-backend translucent 3D hyperspheres covering 8 verified `SmolLM2-360M` circuits, with optional context-token trajectory overlays, lifted cross-token KV-cache arcs, layer playback, and live causal head-ablation comparisons.
+- **Google Colab (Run Any Custom Prompt)**: [**Open `smollm2_circuits_colab.ipynb` in Colab**](https://colab.research.google.com/github/hilbertmeng/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb) — opens a read-only copy in your own Colab runtime (~1s per prompt on free CPU or T4 GPU).
 
-### 2. Deploy to Your Personal GitHub Pages
-1. Push this repository to `https://github.com/hilbertmeng/traveling-words-circuits`.
-2. In GitHub repo **Settings → Pages**, set **Source** to `Deploy from a branch`, **Branch** to `main`, and **Folder** to `/docs`.
-3. `docs/index.html` automatically detects `hilbertmeng.github.io` at runtime and wires up the **Run Custom Prompts in Google Colab** and **GitHub Repo** buttons automatically!
+### 2. Fork & Host Your Own Copy (Optional)
+1. Fork this repository to your own GitHub account (`https://github.com/<your-username>/traveling-words-circuits`).
+2. In your fork's **Settings → Pages**, set **Source** to `Deploy from a branch`, **Branch** to `main`, and **Folder** to `/docs`.
+3. `docs/index.html` automatically detects `<your-username>.github.io` at runtime and points its **Run Custom Prompts in Google Colab** and **GitHub Repo** buttons to your fork.
 
 ### 3. Run Locally
 ```bash
