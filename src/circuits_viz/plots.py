@@ -14,26 +14,39 @@ PALETTE_SOURCES = ["#2563eb", "#9338ec", "#0d9488", "#d97706", "#e63946"]
 PALETTE_ANCHORS = ["#e63946", "#2563eb", "#0d9488", "#9338ec", "#d97706"]
 
 
-def _sphere_surface(radius: float = 0.988, opacity: float = 0.14) -> go.Surface:
-    u = np.linspace(0, 2 * np.pi, 48)
-    v = np.linspace(0, np.pi, 32)
+def _sphere_surface(radius: float = 0.99, opacity: float = 0.28) -> go.Surface:
+    """Translucent glassy unit sphere with soft glacial sky-blue tint and Fresnel rim shading."""
+    u = np.linspace(0, 2 * np.pi, 56)
+    v = np.linspace(0, np.pi, 36)
     x = radius * np.outer(np.cos(u), np.sin(v))
     y = radius * np.outer(np.sin(u), np.sin(v))
     z = radius * np.outer(np.ones_like(u), np.cos(v))
     return go.Surface(
         x=x, y=y, z=z,
-        colorscale=[[0, "#e2e8f0"], [1, "#f8fafc"]],
+        surfacecolor=z,
+        colorscale=[
+            [0.00, "#93c5fd"],
+            [0.35, "#bfdbfe"],
+            [0.72, "#dbeafe"],
+            [1.00, "#f0f9ff"],
+        ],
         showscale=False,
         opacity=opacity,
         hoverinfo="skip",
-        lighting=dict(ambient=0.85, diffuse=0.35, specular=0.15),
+        lighting=dict(ambient=0.58, diffuse=0.68, specular=0.48, roughness=0.32, fresnel=0.58),
+        lightposition=dict(x=2.2, y=1.8, z=2.8),
+        contours=dict(
+            x=dict(show=False),
+            y=dict(show=False),
+            z=dict(show=False),
+        ),
     )
 
 
-def _wireframe_traces(radius: float = 1.0) -> list[go.Scatter3d]:
+def _wireframe_traces(radius: float = 1.002) -> list[go.Scatter3d]:
     xs, ys, zs = [], [], []
     t = np.linspace(0, 2 * np.pi, 96)
-    for lat in (-60, -30, 0, 30, 60):
+    for lat in (-60, -30, 30, 60):
         rl = np.radians(lat)
         xs.extend((radius * np.cos(rl) * np.cos(t)).tolist() + [None])
         ys.extend((radius * np.cos(rl) * np.sin(t)).tolist() + [None])
@@ -44,12 +57,20 @@ def _wireframe_traces(radius: float = 1.0) -> list[go.Scatter3d]:
         xs.extend((radius * np.cos(p) * np.cos(rl)).tolist() + [None])
         ys.extend((radius * np.cos(p) * np.sin(rl)).tolist() + [None])
         zs.extend((radius * np.sin(p)).tolist() + [None])
+    eq_x = (radius * np.cos(t)).tolist()
+    eq_y = (radius * np.sin(t)).tolist()
+    eq_z = np.zeros_like(t).tolist()
     return [
         go.Scatter3d(
             x=xs, y=ys, z=zs, mode="lines",
-            line=dict(color="rgba(100,116,139,0.22)", width=1.2),
+            line=dict(color="rgba(59,130,246,0.22)", width=1.15),
             hoverinfo="skip", showlegend=False,
-        )
+        ),
+        go.Scatter3d(
+            x=eq_x, y=eq_y, z=eq_z, mode="lines",
+            line=dict(color="rgba(37,99,235,0.34)", width=1.8),
+            hoverinfo="skip", showlegend=False,
+        ),
     ]
 
 

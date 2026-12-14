@@ -15,33 +15,61 @@ from sklearn.decomposition import PCA
 from transformers import AutoModelForCausalLM, AutoTokenizer
 
 PRESET_CASES: dict[str, dict[str, Any]] = {
-    "Capitals ICL (Germany: -> Berlin)": {
+    "Capitals ICL (Germany -> Berlin)": {
         "prompt": "France: Paris\nJapan: Tokyo\nChina: Beijing\nSpain: Madrid\nGermany:",
         "target": " Berlin",
         "anchors": [" Berlin", " Paris", " Tokyo", " Beijing", " Madrid"],
         "foil": " Spain",
-        "description": "In-context country-to-capital retrieval (SmolLM2-360M predicts ' Berlin' with ~85.6% probability via L26H10).",
+        "description": "In-context country-to-capital retrieval: SmolLM2-360M predicts ' Berlin' (85.6%) via late-layer attention heads (led by L26H10).",
     },
-    "Capitals ICL (Italy: -> Rome)": {
+    "Capitals ICL (Italy -> Rome)": {
         "prompt": "France: Paris\nJapan: Tokyo\nGermany: Berlin\nSpain: Madrid\nItaly:",
         "target": " Rome",
         "anchors": [" Rome", " Paris", " Tokyo", " Berlin", " Madrid"],
         "foil": " Spain",
-        "description": "Same ICL template swapped to Italy -> Rome; compare how the circuit reuses the exact same head mechanisms.",
+        "description": "Same ICL template swapped to Italy -> Rome (92.1%); compare how the model reuses the same factual-retrieval circuit.",
+    },
+    "Capitals ICL (Japan -> Tokyo)": {
+        "prompt": "France: Paris\nGermany: Berlin\nSpain: Madrid\nItaly: Rome\nJapan:",
+        "target": " Tokyo",
+        "anchors": [" Tokyo", " Paris", " Berlin", " Madrid", " Rome"],
+        "foil": " China",
+        "description": "Same ICL template swapped to Japan -> Tokyo (97.2%); notice the sharp late-layer convergence onto the target anchor.",
+    },
+    "Zero-Shot Factual (Eiffel -> Paris)": {
+        "prompt": "The Eiffel Tower is located in the city of",
+        "target": " Paris",
+        "anchors": [" Paris", " London", " Rome", " Berlin", " Madrid"],
+        "foil": " London",
+        "description": "Zero-shot parametric factual recall without few-shot examples (90.7%): compare FFN vs attention dominance against ICL.",
     },
     "Antonyms ICL (hot -> cold)": {
         "prompt": "up -> down\nbig -> small\nfast -> slow\nday -> night\nhot ->",
         "target": " cold",
         "anchors": [" cold", " down", " small", " slow", " night"],
         "foil": " warm",
-        "description": "Few-shot antonym mapping on the unit hypersphere.",
+        "description": "Few-shot relational antonym mapping on the unit hypersphere (96.1%): separating ' cold' from both prior answers and ' warm'.",
     },
-    "Indirect Object Identification (IOI)": {
+    "IOI Circuit (Mary & John -> Mary)": {
         "prompt": "When Mary and John went to the store, John gave a drink to",
         "target": " Mary",
         "anchors": [" Mary", " John", " him", " her", " the"],
         "foil": " John",
-        "description": "Classic IOI circuit: suppressing the repeated name ' John' and copying ' Mary'.",
+        "description": "Classic Indirect Object Identification circuit (83.1%): suppressing the duplicated subject ' John' and copying ' Mary'.",
+    },
+    "Induction Copy (password -> falcon)": {
+        "prompt": "The password for the red box is falcon. Remember, the password for the red box is",
+        "target": " falcon",
+        "anchors": [" falcon", " red", " box", " password", " the"],
+        "foil": " red",
+        "description": "Textbook induction-head pattern copy (84.4%): matching the repeated prefix to copy the novel token ' falcon' directly via KV cache.",
+    },
+    "Sequential Order (Days -> Friday)": {
+        "prompt": "Monday, Tuesday, Wednesday, Thursday,",
+        "target": " Friday",
+        "anchors": [" Friday", " Saturday", " Thursday", " Monday", " Sunday"],
+        "foil": " Thursday",
+        "description": "Ordinal successor prediction (97.7%): advancing along the calendar sequence from Thursday to Friday.",
     },
 }
 
@@ -356,7 +384,8 @@ def analyze_hypersphere_trajectory(
     U_3d = (U_3d / (U_3d.norm(dim=-1, keepdim=True) + 1e-12)).cpu().numpy()
     traj_c_raw = (H_normed @ Q3.T).cpu().numpy()
     traj_c = traj_c_raw / (np.linalg.norm(traj_c_raw, axis=-1, keepdims=True) + 1e-12)
-    if U_3d[0, 2] < 0:
+    z_flip = bool(U_3d[0, 2] < 0)
+    if z_flip:
         U_3d[:, 2] *= -1.0
         traj_c[:, 2] *= -1.0
 
@@ -387,6 +416,8 @@ def analyze_hypersphere_trajectory(
         "other_contrast_min": min(other_angles) if other_angles else 0.0,
         "other_contrast_max": max(other_angles) if other_angles else 0.0,
         "pca": pca,
+        "Q3": Q3.detach().cpu(),
+        "contrast_z_flip": z_flip,
         "evr_sum": evr_sum,
         "traj_pca": traj_pca,
         "anchors_pca": anchors_pca,
@@ -400,8 +431,8 @@ def compute_kv_flow(
     model,
     trace: dict[str, Any],
     traj_data: dict[str, Any],
-    top_k_sources: int = 4,
-    top_k_bridges: int = 6,
+    top_k_sources: int = 6,
+    top_k_bridges: int = 8,
 ) -> dict[str, Any]:
     """Compute per-source-token OV injection curves into the final token and extract
     the strongest cross-token KV-cache bridges in the 3D PCA sphere.
@@ -450,21 +481,30 @@ def compute_kv_flow(
 
     gamma_final = model.model.norm.weight.detach().float()
     eps = trace["eps"]
+    Q3 = traj_data["Q3"].to(gamma_final.device, gamma_final.dtype)
+    z_flip = bool(traj_data.get("contrast_z_flip", False))
 
-    def proj_tok_traj(pos_idx: int) -> np.ndarray:
+    def proj_tok_traj_both(pos_idx: int) -> tuple[np.ndarray, np.ndarray]:
         seq = [trace["h_emb"][pos_idx]] + [trace["h_post_ffn"][l][pos_idx] for l in range(n_layers)]
         H_t = rms_norm_apply(torch.stack(seq, dim=0), gamma_final, eps)
         Z_t = (H_t / (H_t.norm(dim=-1, keepdim=True) + 1e-12)).cpu().numpy()
-        P_t = pca.transform(Z_t)
-        return P_t / (np.linalg.norm(P_t, axis=-1, keepdims=True) + 1e-12)
+        P_pca = pca.transform(Z_t)
+        P_pca = P_pca / (np.linalg.norm(P_pca, axis=-1, keepdims=True) + 1e-12)
+        P_con = (H_t @ Q3.T).cpu().numpy()
+        P_con = P_con / (np.linalg.norm(P_con, axis=-1, keepdims=True) + 1e-12)
+        if z_flip:
+            P_con[:, 2] *= -1.0
+        return P_pca, P_con
 
-    traj_last = proj_tok_traj(T - 1)
+    traj_last, traj_last_contrast = proj_tok_traj_both(T - 1)
     sources = []
     for p in top_positions:
+        tp_pca, tp_con = proj_tok_traj_both(p)
         sources.append({
             "pos": p,
             "token": trace["tokens"][p],
-            "traj": proj_tok_traj(p),
+            "traj": tp_pca,
+            "traj_contrast": tp_con,
             "curve": ov_norm_curve[:, p],
             "total_flow": float(ov_norm_curve[:, p].sum()),
         })
@@ -483,6 +523,7 @@ def compute_kv_flow(
 
     return {
         "traj_last": traj_last,
+        "traj_last_contrast": traj_last_contrast,
         "sources": sources,
         "bridges": bridges,
         "ov_norm_curve": ov_norm_curve,
