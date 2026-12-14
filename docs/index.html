@@ -241,6 +241,68 @@
     }
     .opacity-ctl input { width: 86px; accent-color: var(--accent); }
 
+    .sphere-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: 1.08fr 0.92fr;
+      gap: 14px;
+    }
+    @media (max-width: 960px) {
+      .sphere-grid, .kv-grid { grid-template-columns: 1fr; }
+    }
+    .plot-box {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 12px 6px;
+      overflow: hidden;
+    }
+    .plot-title {
+      margin: 0 0 2px;
+      font-size: 14.5px;
+      font-weight: 700;
+      color: #0f172a;
+      text-align: center;
+      line-height: 1.35;
+    }
+    .plot-sub {
+      margin: 0 0 4px;
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+    }
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 12px 18px;
+      padding: 7px 12px;
+      margin-bottom: 12px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12px;
+      color: #334155;
+    }
+    .leg-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .leg-bar {
+      width: 44px; height: 7px; border-radius: 99px;
+      background: linear-gradient(90deg, #1e3a8a, #0ea5e9, #f59e0b, #dc2626);
+      display: inline-block;
+    }
+    .leg-dash {
+      width: 24px; height: 0; border-top: 2.5px dashed #475569; display: inline-block;
+    }
+    .leg-diamond {
+      width: 9px; height: 9px; transform: rotate(45deg); background: #e63946; display: inline-block;
+    }
+
     table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
     th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
     th { background: #f8fafc; color: #475569; font-weight: 700; }
@@ -326,7 +388,25 @@
       <span id="liveStepInfo" style="font-size:12.5px;color:#334155;"></span>
     </div>
 
-    <div id="plotSphere"></div>
+    <div class="sphere-grid">
+      <div class="plot-box">
+        <h3 class="plot-title" id="pcaTitle">Global PCA Subspace</h3>
+        <p class="plot-sub" id="pcaSub">Top-3 principal components of the 32-layer unit-norm trajectory</p>
+        <div id="plotSpherePCA" style="height:470px;"></div>
+      </div>
+      <div class="plot-box">
+        <h3 class="plot-title" id="conTitle">Centered Contrastive Subspace</h3>
+        <p class="plot-sub" id="conSub">Orthogonalized anchor space span(u_c - mean) removing shared background</p>
+        <div id="plotSphereCon" style="height:470px;"></div>
+      </div>
+    </div>
+
+    <div class="legend-strip" id="sphereLegend">
+      <span class="leg-item"><span class="leg-bar"></span>Residual Stream Depth (Emb → L16 → Final)</span>
+      <span class="leg-item"><span class="leg-diamond"></span>Target Anchor</span>
+      <span class="leg-item" id="legAblateItem" style="display:none;"><span class="leg-dash"></span>Ablated Trajectory</span>
+    </div>
+
     <div id="plotLens" style="margin-top:6px;"></div>
   </div>
 
@@ -336,7 +416,18 @@
       <span style="font-size:12.5px;font-weight:700;color:#334155;">Click tokens below to filter trajectories &amp; KV-cache bridges in both panels:</span>
       <div id="tokenChipsTab2" style="display:flex;flex-wrap:wrap;gap:6px;"></div>
     </div>
-    <div id="plotKV"></div>
+    <div class="kv-grid">
+      <div class="plot-box">
+        <h3 class="plot-title">Multi-Token Translucent Sphere &amp; KV-Cache Arcs</h3>
+        <p class="plot-sub">Lifted 3D bridges connect attended source tokens into the final token at peak OV layers</p>
+        <div id="plotKVSphere" style="height:490px;"></div>
+      </div>
+      <div class="plot-box">
+        <h3 class="plot-title">Per-Layer Cross-Token OV Injection Norm ||w_OV||</h3>
+        <p class="plot-sub">Exact norm of weighted OV writes from each source token into the final position</p>
+        <div id="plotKVCurve" style="height:490px;"></div>
+      </div>
+    </div>
   </div>
 
   <!-- TAB 3 -->
@@ -361,6 +452,15 @@ const DATA = {"Capitals ICL (Germany -> Berlin)":{"prompt":"France: Paris\nJapan
 const CASE_NAMES = Object.keys(DATA);
 const PALETTE_ANCHORS = ["#e63946", "#2563eb", "#0d9488", "#9333ea", "#d97706"];
 const PALETTE_SOURCES = ["#2563eb", "#9333ea", "#0d9488", "#d97706", "#ec4899", "#0284c7"];
+// Explicit high-contrast depth colorscale (Plotly.js does not support Python's named "Turbo" string)
+const DEPTH_COLORSCALE = [
+  [0.00, "#1e3a8a"],
+  [0.20, "#2563eb"],
+  [0.40, "#06b6d4"],
+  [0.60, "#10b981"],
+  [0.80, "#f59e0b"],
+  [1.00, "#dc2626"]
+];
 
 // Auto-resolve GitHub & Colab URLs when hosted on <user>.github.io/<repo>/
 (function configureLinks() {
@@ -494,14 +594,14 @@ function makeTranslucentSphereTraces(sceneId, opacity) {
   ];
 }
 
-function defaultScene(domainX) {
-  const ax = { visible: false, range: [-1.28, 1.28] };
+function defaultSingleScene() {
+  const ax = { visible: false, range: [-1.22, 1.22] };
   return {
-    domain: { x: domainX, y: [0.02, 0.94] },
+    domain: { x: [0.0, 1.0], y: [0.0, 1.0] },
     xaxis: ax, yaxis: ax, zaxis: ax,
     aspectmode: "cube",
     bgcolor: "white",
-    camera: { eye: { x: 1.48, y: 1.36, z: 0.86 } }
+    camera: { eye: { x: 1.32, y: 1.24, z: 0.78 } }
   };
 }
 
@@ -595,17 +695,10 @@ function renderTokenChips() {
   });
 }
 
-function getSavedCameras(divId) {
+function getSavedCamera(divId) {
   const gd = document.getElementById(divId);
-  if (!gd || !gd._fullLayout) return {};
-  const cams = {};
-  if (gd._fullLayout.scene && gd._fullLayout.scene.camera) {
-    cams.scene = JSON.parse(JSON.stringify(gd._fullLayout.scene.camera));
-  }
-  if (gd._fullLayout.scene2 && gd._fullLayout.scene2.camera) {
-    cams.scene2 = JSON.parse(JSON.stringify(gd._fullLayout.scene2.camera));
-  }
-  return cams;
+  if (!gd || !gd._fullLayout || !gd._fullLayout.scene || !gd._fullLayout.scene.camera) return null;
+  return JSON.parse(JSON.stringify(gd._fullLayout.scene.camera));
 }
 
 function renderDualSpheres() {
@@ -614,18 +707,24 @@ function renderDualSpheres() {
   const maxIdx = Math.min(curStep, c.labels.length - 1);
   const maxLayer = Math.min(32, Math.floor((maxIdx + 1) / 2));
 
+  document.getElementById("pcaTitle").textContent = `Global PCA Subspace (EVR ${c.evr}%)`;
+  document.getElementById("conTitle").textContent =
+    `Centered Contrastive Subspace (Final θ = ${c.angle_contrast}° to ${fmtTok(c.target)})`;
+  document.getElementById("conSub").textContent =
+    `Anchor separation: target ${c.angle_contrast}° vs. distractors ${c.other_min}°–${c.other_max}°`;
+  document.getElementById("legAblateItem").style.display = showAblate ? "inline-flex" : "none";
+
   document.getElementById("stepBadge").textContent = `${c.labels[maxIdx]} (${maxIdx}/${c.labels.length - 1})`;
   document.getElementById("liveStepInfo").innerHTML =
     `Logit Lens @ <b>${escHtml(c.labels[maxIdx])}</b>: P(<code>${escHtml(c.target)}</code>) = <b>${c.p_target_seq[maxIdx]}%</b> · Top-1: <code>${escHtml(c.top1_seq[maxIdx])}</code>`;
 
-  const traces = [];
   const panels = [
-    { sceneId: "scene", trajKey: "traj_pca", abKey: "traj_pca_ablate", ancKey: "anchors_pca", srcKey: "traj_pca", lastLKey: "traj_last_layers_pca", isRight: false },
-    { sceneId: "scene2", trajKey: "traj_contrast", abKey: "traj_contrast_ablate", ancKey: "anchors_contrast", srcKey: "traj_contrast", lastLKey: "traj_last_layers_contrast", isRight: true }
+    { divId: "plotSpherePCA", trajKey: "traj_pca", abKey: "traj_pca_ablate", ancKey: "anchors_pca", srcKey: "traj_pca", lastLKey: "traj_last_layers_pca", showBar: false },
+    { divId: "plotSphereCon", trajKey: "traj_contrast", abKey: "traj_contrast_ablate", ancKey: "anchors_contrast", srcKey: "traj_contrast", lastLKey: "traj_last_layers_contrast", showBar: true }
   ];
 
   panels.forEach(p => {
-    traces.push(...makeTranslucentSphereTraces(p.sceneId, sphereOpacity));
+    const traces = [...makeTranslucentSphereTraces("scene", sphereOpacity)];
 
     // Main final-token trajectory up to maxIdx
     const pts = c[p.trajKey].slice(0, maxIdx + 1);
@@ -639,16 +738,15 @@ function renderDualSpheres() {
       type: "scatter3d",
       x: pts.map(v => v[0]), y: pts.map(v => v[1]), z: pts.map(v => v[2]),
       mode: "lines+markers",
-      line: { color: svals, colorscale: "Turbo", cmin: 0, cmax: 1, width: 6.5 },
+      line: { color: svals, colorscale: DEPTH_COLORSCALE, cmin: 0, cmax: 1, width: 6.5 },
       marker: {
-        size: 3.3, color: svals, colorscale: "Turbo", cmin: 0, cmax: 1,
-        showscale: p.isRight,
-        colorbar: p.isRight ? { title: "Depth", x: 1.01, tickvals: [0, 0.5, 1], ticktext: ["Emb", "L16", "Final"], len: 0.54, thickness: 12 } : undefined
+        size: 3.3, color: svals, colorscale: DEPTH_COLORSCALE, cmin: 0, cmax: 1,
+        showscale: p.showBar,
+        colorbar: p.showBar ? { title: "Depth", x: 0.99, tickvals: [0, 0.5, 1], ticktext: ["Emb", "L16", "Final"], len: 0.62, thickness: 12 } : undefined
       },
       text: hover, hovertemplate: "%{text}<extra></extra>",
-      name: "Final Token Trajectory",
-      showlegend: !p.isRight,
-      scene: p.sceneId
+      showlegend: false,
+      scene: "scene"
     });
 
     // Start (Emb) & current tip marker
@@ -660,7 +758,7 @@ function renderDualSpheres() {
       mode: "markers+text", text: ["Emb"], textposition: "top center",
       textfont: { size: 11, color: "#1e293b" },
       marker: { size: 5.5, color: "#1e293b", symbol: "square" },
-      showlegend: false, hoverinfo: "skip", scene: p.sceneId
+      showlegend: false, hoverinfo: "skip", scene: "scene"
     });
     traces.push({
       type: "scatter3d",
@@ -668,7 +766,7 @@ function renderDualSpheres() {
       mode: "markers+text", text: [maxIdx === totalN ? "Final" : c.labels[maxIdx]], textposition: "bottom center",
       textfont: { size: 11.5, color: "#dc2626" },
       marker: { size: 7.5, color: "#dc2626", line: { color: "white", width: 2 } },
-      showlegend: false, hoverinfo: "skip", scene: p.sceneId
+      showlegend: false, hoverinfo: "skip", scene: "scene"
     });
 
     // Optional causal ablation trajectory
@@ -679,14 +777,13 @@ function renderDualSpheres() {
         x: apts.map(v => v[0]), y: apts.map(v => v[1]), z: apts.map(v => v[2]),
         mode: "lines",
         line: { color: "#475569", width: 4.2, dash: "dash" },
-        name: `Ablated (${c.ablate_heads})`,
-        showlegend: !p.isRight,
-        hovertemplate: "<b>Ablated Trajectory</b><extra></extra>",
-        scene: p.sceneId
+        showlegend: false,
+        hovertemplate: `<b>Ablated (${c.ablate_heads})</b><extra></extra>`,
+        scene: "scene"
       });
     }
 
-    // Optional context token trajectory overlays!
+    // Optional context token trajectory overlays
     const srcByPos = {};
     if (showTokOverlay || showKvArcs) {
       c.sources.forEach((src, idx) => {
@@ -701,10 +798,9 @@ function renderDualSpheres() {
             line: { color: col, width: 3.4 },
             marker: { size: 2.2, color: col },
             opacity: 0.78,
-            name: `[${src.pos}] ${fmtTok(src.token)}`,
-            showlegend: !p.isRight,
+            showlegend: false,
             hovertemplate: `<b>Context Token [${src.pos}] ${fmtTok(src.token)}</b><br>Total OV flow: ${src.total_flow}<extra></extra>`,
-            scene: p.sceneId
+            scene: "scene"
           });
           const tip = spts[spts.length - 1];
           traces.push({
@@ -715,13 +811,13 @@ function renderDualSpheres() {
             textposition: "top center",
             textfont: { size: 10.5, color: col },
             marker: { size: 4.5, color: col },
-            showlegend: false, hoverinfo: "skip", scene: p.sceneId
+            showlegend: false, hoverinfo: "skip", scene: "scene"
           });
         }
       });
     }
 
-    // Optional lifted 3D cross-token KV-cache arcs!
+    // Optional lifted 3D cross-token KV-cache arcs
     if (showKvArcs) {
       const lastL = c[p.lastLKey];
       c.bridges.forEach((br, bi) => {
@@ -738,10 +834,9 @@ function renderDualSpheres() {
           mode: "lines",
           line: { color: entry.col, width: bi === 0 ? 5.2 : 3.6 },
           opacity: 0.9,
-          name: `L${String(br.layer).padStart(2, "0")}H${String(br.head).padStart(2, "0")} ← ${fmtTok(br.src_token)}`,
           showlegend: false,
           hovertemplate: `<b>KV Arc: L${String(br.layer).padStart(2, "0")}H${String(br.head).padStart(2, "0")}</b><br>From [${br.src_pos}] ${fmtTok(br.src_token)}<br>attn=${br.attn}, ||w_OV||=${br.ov_norm}<extra></extra>`,
-          scene: p.sceneId
+          scene: "scene"
         });
         if (!showTokOverlay) {
           traces.push({
@@ -749,7 +844,7 @@ function renderDualSpheres() {
             x: [p0[0]], y: [p0[1]], z: [p0[2]],
             mode: "markers",
             marker: { size: 4.5, color: entry.col, line: { color: "white", width: 1 } },
-            showlegend: false, hoverinfo: "skip", scene: p.sceneId
+            showlegend: false, hoverinfo: "skip", scene: "scene"
           });
         }
       });
@@ -765,7 +860,7 @@ function renderDualSpheres() {
         mode: "lines",
         line: { color: col, width: a.is_target ? 2.5 : 1.7, dash: "dot" },
         opacity: a.is_target ? 0.65 : 0.40,
-        showlegend: false, hoverinfo: "skip", scene: p.sceneId
+        showlegend: false, hoverinfo: "skip", scene: "scene"
       });
       traces.push({
         type: "scatter3d",
@@ -779,38 +874,26 @@ function renderDualSpheres() {
         hovertemplate: a.angle !== undefined
           ? `<b>Anchor ${fmtTok(a.label)}</b><br>Final angle: ${a.angle}°<extra></extra>`
           : `<b>Anchor ${fmtTok(a.label)}</b><extra></extra>`,
-        scene: p.sceneId
+        scene: "scene"
       });
     });
+
+    const sc = defaultSingleScene();
+    const saved = getSavedCamera(p.divId);
+    if (saved) sc.camera = saved;
+
+    const layout = {
+      scene: sc,
+      height: 470,
+      margin: { l: 0, r: p.showBar ? 62 : 0, t: 0, b: 0 },
+      paper_bgcolor: "white",
+      uirevision: curCase,
+      showlegend: false
+    };
+
+    Plotly.react(p.divId, traces, layout, { responsive: true, displaylogo: false });
   });
 
-  const savedCams = getSavedCameras("plotSphere");
-  const sc1 = defaultScene([0.0, 0.485]);
-  const sc2 = defaultScene([0.515, 1.0]);
-  if (savedCams.scene) sc1.camera = savedCams.scene;
-  if (savedCams.scene2) sc2.camera = savedCams.scene2;
-
-  const layout = {
-    scene: sc1,
-    scene2: sc2,
-    height: 615,
-    margin: { l: 8, r: 74, t: 54, b: 68 },
-    paper_bgcolor: "white",
-    uirevision: curCase,
-    legend: { orientation: "h", yanchor: "top", y: -0.02, xanchor: "center", x: 0.5, font: { size: 11.5 } },
-    annotations: [
-      {
-        text: `<b>Global PCA Subspace</b> (EVR ${c.evr}%)`,
-        x: 0.24, y: 1.03, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: { size: 13.5, color: "#0f172a" }
-      },
-      {
-        text: `<b>Centered Contrastive Subspace</b> (Final θ = ${c.angle_contrast}° to ${escHtml(fmtTok(c.target))})`,
-        x: 0.76, y: 1.03, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: { size: 13.5, color: "#0f172a" }
-      }
-    ]
-  };
-
-  Plotly.react("plotSphere", traces, layout, { responsive: true, displaylogo: false });
   renderLensCursor();
 }
 
@@ -834,17 +917,19 @@ function renderLensCursor() {
 function renderKVTab() {
   const c = DATA[curCase];
   const activeSet = initActiveTokens(curCase);
-  const traces = [...makeTranslucentSphereTraces("scene", sphereOpacity)];
+  const sphereTraces = [...makeTranslucentSphereTraces("scene", sphereOpacity)];
+  const curveTraces = [];
 
   // Main final-token trajectory on left PCA sphere
   const ml = c.traj_last_layers_pca;
   const svals = ml.map((_, i) => i / (ml.length - 1));
-  traces.push({
+  sphereTraces.push({
     type: "scatter3d",
     x: ml.map(v => v[0]), y: ml.map(v => v[1]), z: ml.map(v => v[2]),
     mode: "lines",
-    line: { color: svals, colorscale: "Turbo", width: 7 },
-    name: "Final Token Trajectory",
+    line: { color: svals, colorscale: DEPTH_COLORSCALE, cmin: 0, cmax: 1, width: 7 },
+    name: "Final Token",
+    showlegend: false,
     scene: "scene"
   });
 
@@ -855,26 +940,24 @@ function renderKVTab() {
     srcByPos[src.pos] = { src, col };
     if (!activeSet.has(src.pos)) return;
     const lbl = `[${src.pos}] ${fmtTok(src.token)}`;
-    traces.push({
+    sphereTraces.push({
       type: "scatter3d",
       x: src.traj_pca.map(v => v[0]), y: src.traj_pca.map(v => v[1]), z: src.traj_pca.map(v => v[2]),
       mode: "lines",
       line: { color: col, width: 3.4 },
-      opacity: 0.76,
+      opacity: 0.78,
       name: lbl,
-      legendgroup: lbl,
+      showlegend: false,
+      hovertemplate: `<b>Context Token ${lbl}</b><extra></extra>`,
       scene: "scene"
     });
-    traces.push({
+    curveTraces.push({
       type: "scatter",
       x: layersX, y: src.curve,
       mode: "lines+markers",
       marker: { size: 4.5 },
-      line: { color: col, width: 2.4 },
-      name: lbl,
-      legendgroup: lbl,
-      showlegend: false,
-      xaxis: "x", yaxis: "y"
+      line: { color: col, width: 2.5 },
+      name: lbl
     });
   });
 
@@ -882,12 +965,11 @@ function renderKVTab() {
     const entry = srcByPos[br.src_pos];
     if (!entry || !activeSet.has(br.src_pos)) return;
     const arc = liftedArc(entry.src.traj_pca[br.layer], ml[br.layer], 0.22, 22);
-    traces.push({
+    sphereTraces.push({
       type: "scatter3d",
       x: arc.x, y: arc.y, z: arc.z,
       mode: "lines",
       line: { color: entry.col, width: bi === 0 ? 5.2 : 3.6 },
-      name: `L${String(br.layer).padStart(2, "0")}H${String(br.head).padStart(2, "0")} ← ${fmtTok(br.src_token)}`,
       showlegend: false,
       hovertemplate: `<b>L${String(br.layer).padStart(2, "0")}H${String(br.head).padStart(2, "0")}</b><br>From [${br.src_pos}] ${fmtTok(br.src_token)}<br>attn=${br.attn}, ||w_OV||=${br.ov_norm}<extra></extra>`,
       scene: "scene"
@@ -895,7 +977,7 @@ function renderKVTab() {
   });
 
   const ta = c.anchors_pca[0];
-  traces.push({
+  sphereTraces.push({
     type: "scatter3d",
     x: [ta.pos[0]], y: [ta.pos[1]], z: [ta.pos[2]],
     mode: "markers+text",
@@ -906,26 +988,28 @@ function renderKVTab() {
     showlegend: false, scene: "scene"
   });
 
-  const savedCams = getSavedCameras("plotKV");
-  const sc = defaultScene([0.0, 0.52]);
-  if (savedCams.scene) sc.camera = savedCams.scene;
+  const sc = defaultSingleScene();
+  const saved = getSavedCamera("plotKVSphere");
+  if (saved) sc.camera = saved;
 
-  const layout = {
+  Plotly.react("plotKVSphere", sphereTraces, {
     scene: sc,
-    xaxis: { domain: [0.58, 0.98], title: "Layer", gridcolor: "#e2e8f0" },
-    yaxis: { domain: [0.08, 0.91], title: "OV Injection Norm ||w_OV||", gridcolor: "#e2e8f0" },
-    height: 600,
-    margin: { l: 10, r: 24, t: 56, b: 92 },
+    height: 490,
+    margin: { l: 0, r: 0, t: 0, b: 0 },
+    paper_bgcolor: "white",
+    uirevision: curCase,
+    showlegend: false
+  }, { responsive: true, displaylogo: false });
+
+  Plotly.react("plotKVCurve", curveTraces, {
+    height: 490,
+    margin: { l: 52, r: 16, t: 18, b: 84 },
     paper_bgcolor: "white",
     plot_bgcolor: "white",
-    uirevision: curCase,
-    legend: { orientation: "h", yanchor: "top", y: -0.10, xanchor: "center", x: 0.5, font: { size: 11.5 } },
-    annotations: [
-      { text: "<b>Multi-Token Translucent Sphere &amp; KV-Cache Arcs</b>", x: 0.25, y: 1.04, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: { size: 13.5 } },
-      { text: "<b>Per-Layer Cross-Token OV Injection Norm ||w_OV||</b>", x: 0.78, y: 1.04, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: { size: 13.5 } }
-    ]
-  };
-  Plotly.react("plotKV", traces, layout, { responsive: true, displaylogo: false });
+    xaxis: { title: "Layer", gridcolor: "#e2e8f0" },
+    yaxis: { title: "OV Injection Norm ||w_OV||", gridcolor: "#e2e8f0" },
+    legend: { orientation: "h", yanchor: "top", y: -0.16, xanchor: "center", x: 0.5, font: { size: 11 } }
+  }, { responsive: true, displaylogo: false });
 }
 
 function renderAll() {
@@ -961,10 +1045,12 @@ function renderAll() {
   }
   requestAnimationFrame(() => {
     if (curTab === "t1") {
-      Plotly.Plots.resize("plotSphere");
+      Plotly.Plots.resize("plotSpherePCA");
+      Plotly.Plots.resize("plotSphereCon");
       Plotly.Plots.resize("plotLens");
     } else if (curTab === "t2") {
-      Plotly.Plots.resize("plotKV");
+      Plotly.Plots.resize("plotKVSphere");
+      Plotly.Plots.resize("plotKVCurve");
     } else {
       Plotly.Plots.resize("plotBack");
     }
