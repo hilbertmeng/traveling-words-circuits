@@ -1,7 +1,7 @@
 # Traveling Words & Backward `O → V → Q → K` Circuits Visualizer
 
-[![Interactive Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb)](https://<YOUR_GITHUB_USER>.github.io/traveling-words-circuits/)
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/<YOUR_GITHUB_USER>/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb)
+[![Interactive Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb)](https://mqyqlx.github.io/traveling-words-circuits/)
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/mqyqlx/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 A lightweight, pure-PyTorch mechanistic interpretability toolkit for **Pre-RMSNorm Transformers** (default: [`HuggingFaceTB/SmolLM2-360M`](https://huggingface.co/HuggingFaceTB/SmolLM2-360M), runnable in seconds on CPU or free Colab T4).
@@ -45,13 +45,13 @@ Built as the open-source companion to our deep-dive article ***"From Mechanistic
 - **Google Colab (Run Any Custom Prompt)**: Open `notebooks/smollm2_circuits_colab.ipynb` in Colab (runs in ~1s per prompt on free CPU or T4 GPU).
 
 ### 2. Deploy to Your Personal GitHub Pages
-1. Push this repository to `https://github.com/<YOUR_GITHUB_USER>/traveling-words-circuits`.
+1. Push this repository to `https://github.com/mqyqlx/traveling-words-circuits`.
 2. In GitHub repo **Settings → Pages**, set **Source** to `Deploy from a branch`, **Branch** to `main`, and **Folder** to `/docs`.
-3. `docs/index.html` automatically detects `<YOUR_GITHUB_USER>.github.io` at runtime and wires up the **Run Custom Prompts in Google Colab** and **GitHub Repo** buttons automatically!
+3. `docs/index.html` automatically detects `mqyqlx.github.io` at runtime and wires up the **Run Custom Prompts in Google Colab** and **GitHub Repo** buttons automatically!
 
 ### 3. Run Locally
 ```bash
-git clone https://github.com/<YOUR_GITHUB_USER>/traveling-words-circuits.git
+git clone https://github.com/mqyqlx/traveling-words-circuits.git
 cd traveling-words-circuits
 pip install -r requirements.txt
 

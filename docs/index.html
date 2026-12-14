@@ -325,8 +325,8 @@
       </p>
     </div>
     <div class="links">
-      <a class="btn colab" id="colabBtn" target="_blank" rel="noopener" href="https://colab.research.google.com/">▶ Run Custom Prompts in Google Colab</a>
-      <a class="btn" id="repoBtn" target="_blank" rel="noopener" href="https://github.com/">GitHub Repo</a>
+      <a class="btn colab" id="colabBtn" target="_blank" rel="noopener" href="https://colab.research.google.com/github/mqyqlx/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb">▶ Run Custom Prompts in Google Colab</a>
+      <a class="btn" id="repoBtn" target="_blank" rel="noopener" href="https://github.com/mqyqlx/traveling-words-circuits">GitHub Repo</a>
     </div>
   </header>
 
@@ -462,11 +462,11 @@ const DEPTH_COLORSCALE = [
   [1.00, "#dc2626"]
 ];
 
-// Auto-resolve GitHub & Colab URLs when hosted on <user>.github.io/<repo>/
+// Auto-resolve GitHub & Colab URLs when forked to another <user>.github.io/<repo>/
 (function configureLinks() {
   const host = window.location.hostname || "";
   const pathParts = (window.location.pathname || "/").split("/").filter(Boolean);
-  let ghOwner = null;
+  let ghOwner = "mqyqlx";
   let ghRepo = "traveling-words-circuits";
   if (host.endsWith(".github.io")) {
     ghOwner = host.replace(".github.io", "");
@@ -474,16 +474,8 @@ const DEPTH_COLORSCALE = [
       ghRepo = pathParts[0];
     }
   }
-  const repoBtn = document.getElementById("repoBtn");
-  const colabBtn = document.getElementById("colabBtn");
-  if (ghOwner) {
-    repoBtn.href = `https://github.com/${ghOwner}/${ghRepo}`;
-    colabBtn.href = `https://colab.research.google.com/github/${ghOwner}/${ghRepo}/blob/main/notebooks/smollm2_circuits_colab.ipynb`;
-  } else {
-    repoBtn.style.display = "none";
-    colabBtn.href = "https://colab.research.google.com/";
-    colabBtn.title = "Push this repo to your GitHub to enable 1-click Colab launch";
-  }
+  document.getElementById("repoBtn").href = `https://github.com/${ghOwner}/${ghRepo}`;
+  document.getElementById("colabBtn").href = `https://colab.research.google.com/github/${ghOwner}/${ghRepo}/blob/main/notebooks/smollm2_circuits_colab.ipynb`;
 })();
 
 // Precompute unit translucent sphere mesh & wireframe once
