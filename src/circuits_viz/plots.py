@@ -197,13 +197,14 @@ def plot_dual_hypersphere(traj_data: dict[str, Any], ablated_traj: dict[str, Any
                 row=1, col=col_idx,
             )
 
+    fig.update_annotations(font_size=13.5)
     fig.update_layout(
         scene=_scene_layout(),
         scene2=_scene_layout(),
-        height=560,
-        margin=dict(l=10, r=10, t=55, b=10),
+        height=600,
+        margin=dict(l=10, r=68, t=56, b=58),
         paper_bgcolor="white",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.02),
+        legend=dict(orientation="h", yanchor="top", y=-0.02, xanchor="center", x=0.5),
     )
     return fig
 
@@ -276,6 +277,7 @@ def plot_kv_flow_sphere_and_curves(traj_data: dict[str, Any], kv_data: dict[str,
                 x=arc[:, 0], y=arc[:, 1], z=arc[:, 2],
                 mode="lines", line=dict(color=col, width=5 if bi == len(kv_data["bridges"]) - 1 else 3.5),
                 name=f"L{l:02d}H{br['head']:02d} <- {br['src_token']!r} (attn={br['attn']:.2f})",
+                showlegend=False,
                 hovertemplate=f"<b>L{l:02d}H{br['head']:02d}</b><br>From pos {br['src_pos']} ({br['src_token']!r})<br>attn={br['attn']:.2f}, ||w_OV||={br['ov_norm']:.1f}<extra></extra>",
             ),
             row=1, col=1,
@@ -296,12 +298,14 @@ def plot_kv_flow_sphere_and_curves(traj_data: dict[str, Any], kv_data: dict[str,
 
     fig.update_xaxes(title_text="Layer", row=1, col=2)
     fig.update_yaxes(title_text="OV Write Norm ||w_OV||", row=1, col=2)
+    fig.update_annotations(font_size=13.5)
     fig.update_layout(
         scene=_scene_layout(),
-        height=540,
-        margin=dict(l=10, r=20, t=55, b=35),
+        height=575,
+        margin=dict(l=10, r=24, t=56, b=80),
         paper_bgcolor="white",
         plot_bgcolor="white",
+        legend=dict(orientation="h", yanchor="top", y=-0.14, xanchor="center", x=0.5),
     )
     return fig
 
@@ -316,17 +320,17 @@ def plot_backward_ovqk(attr: dict[str, Any]) -> go.Figure:
     n_layers = len(attr["o_attn"])
     layers = list(range(n_layers))
     hl = attr["focus_head_label"]
-    src_desc = f"pos {attr['src_pos']} ({attr['src_token']!r}, attn={attr['src_attn']:.2f})"
+    src_short = f"[{attr['src_pos']}] {attr['src_token']!r} (attn={attr['src_attn']:.2f})"
 
     fig = make_subplots(
         rows=2, cols=2,
-        vertical_spacing=0.18,
-        horizontal_spacing=0.10,
+        vertical_spacing=0.25,
+        horizontal_spacing=0.11,
         subplot_titles=(
-            f"① O-Attribution (Final {attr['q_token']!r}): Attn vs FFN Δlogit",
-            f"② V-Attribution ({hl} ← {src_desc}): Upstream Value Sources",
-            f"③ Q-Attribution ({hl} @ Final {attr['q_token']!r}): Why Seek {attr['src_token']!r}?",
-            f"④ K-Attribution ({hl} @ {src_desc}): Why Does It Match?",
+            f"1. O-Attribution (Final {attr['q_token']!r}): Attn vs FFN Δlogit",
+            f"2. V-Attribution ({hl} ← {src_short})",
+            f"3. Q-Attribution ({hl} @ Final {attr['q_token']!r}): Why Attend?",
+            f"4. K-Attribution ({hl} @ {src_short}): Why Match?",
         ),
     )
 
@@ -377,17 +381,22 @@ def plot_backward_ovqk(attr: dict[str, Any]) -> go.Figure:
         row=2, col=2,
     )
 
+    fig.update_xaxes(title_text="Layer", row=1, col=1)
+    fig.update_xaxes(tickangle=-35, tickfont=dict(size=10.5), row=1, col=2)
+    fig.update_xaxes(tickangle=-35, tickfont=dict(size=10.5), row=2, col=1)
+    fig.update_xaxes(tickangle=-35, tickfont=dict(size=10.5), row=2, col=2)
     fig.update_yaxes(title_text="Δlogit", row=1, col=1)
     fig.update_yaxes(title_text="Δlogit via OV", row=1, col=2)
     fig.update_yaxes(title_text="ΔQK score", row=2, col=1)
     fig.update_yaxes(title_text="QK score", row=2, col=2)
+    fig.update_annotations(font_size=13)
     fig.update_layout(
-        height=680,
+        height=760,
         barmode="group",
         paper_bgcolor="white",
         plot_bgcolor="white",
-        margin=dict(l=45, r=20, t=60, b=40),
-        legend=dict(orientation="h", yanchor="bottom", y=1.04, xanchor="left", x=0.0),
+        margin=dict(l=55, r=24, t=58, b=106),
+        legend=dict(orientation="h", yanchor="top", y=-0.12, xanchor="center", x=0.5),
     )
     return fig
 
@@ -428,10 +437,14 @@ def plot_logit_lens(traj_data: dict[str, Any], ablated_traj: dict[str, Any] | No
     fig.update_yaxes(title_text="Probability (%)", range=[-2, 105], secondary_y=False)
     fig.update_yaxes(title_text="Angle to Target (°)", range=[0, 150], secondary_y=True)
     fig.update_layout(
-        height=340,
+        title=dict(
+            text="Logit Lens: Target Probability & Contrastive Angle Across Sublayers",
+            x=0.5, xanchor="center", y=0.96, font=dict(size=13.5, color="#0f172a"),
+        ),
+        height=385,
         paper_bgcolor="white",
         plot_bgcolor="white",
-        margin=dict(l=45, r=45, t=35, b=40),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0.0),
+        margin=dict(l=55, r=55, t=54, b=86),
+        legend=dict(orientation="h", yanchor="top", y=-0.26, xanchor="center", x=0.5),
     )
     return fig

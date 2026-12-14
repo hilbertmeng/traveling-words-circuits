@@ -666,12 +666,20 @@ function makeTranslucentSphereTraces(sceneId, opacity) {{
 function defaultScene(domainX) {{
   const ax = {{ visible: false, range: [-1.28, 1.28] }};
   return {{
-    domain: {{ x: domainX, y: [0.0, 0.93] }},
+    domain: {{ x: domainX, y: [0.02, 0.94] }},
     xaxis: ax, yaxis: ax, zaxis: ax,
     aspectmode: "cube",
     bgcolor: "white",
     camera: {{ eye: {{ x: 1.48, y: 1.36, z: 0.86 }} }}
   }};
+}}
+
+function escHtml(s) {{
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }}
 
 // Application state
@@ -730,7 +738,7 @@ function renderTokenChips() {{
       const chip = document.createElement("button");
       chip.className = "tok-chip" + (isOn ? " on" : "");
       chip.style.borderColor = isOn ? col : "#cbd5e1";
-      chip.innerHTML = `<span class="dot" style="background:${{col}}"></span><span>[${{src.pos}}] ${{fmtTok(src.token)}}</span>`;
+      chip.innerHTML = `<span class="dot" style="background:${{col}}"></span><span>[${{src.pos}}] ${{escHtml(fmtTok(src.token))}}</span>`;
       chip.title = `Position ${{src.pos}} · Total OV flow into final token: ${{src.total_flow}}`;
       chip.onclick = () => {{
         if (isTab1 && !showTokOverlay) {{
@@ -777,7 +785,7 @@ function renderDualSpheres() {{
 
   document.getElementById("stepBadge").textContent = `${{c.labels[maxIdx]}} (${{maxIdx}}/${{c.labels.length - 1}})`;
   document.getElementById("liveStepInfo").innerHTML =
-    `Logit Lens @ <b>${{c.labels[maxIdx]}}</b>: P(<code>${{c.target}}</code>) = <b>${{c.p_target_seq[maxIdx]}}%</b> · Top-1: <code>${{c.top1_seq[maxIdx]}}</code>`;
+    `Logit Lens @ <b>${{escHtml(c.labels[maxIdx])}}</b>: P(<code>${{escHtml(c.target)}}</code>) = <b>${{c.p_target_seq[maxIdx]}}%</b> · Top-1: <code>${{escHtml(c.top1_seq[maxIdx])}}</code>`;
 
   const traces = [];
   const panels = [
@@ -804,7 +812,7 @@ function renderDualSpheres() {{
       marker: {{
         size: 3.3, color: svals, colorscale: "Turbo", cmin: 0, cmax: 1,
         showscale: p.isRight,
-        colorbar: p.isRight ? {{ title: "Depth", tickvals: [0, 0.5, 1], ticktext: ["Emb", "L16", "Final"], len: 0.58, thickness: 13 }} : undefined
+        colorbar: p.isRight ? {{ title: "Depth", x: 1.01, tickvals: [0, 0.5, 1], ticktext: ["Emb", "L16", "Final"], len: 0.54, thickness: 12 }} : undefined
       }},
       text: hover, hovertemplate: "%{{text}}<extra></extra>",
       name: "Final Token Trajectory",
@@ -904,6 +912,15 @@ function renderDualSpheres() {{
           hovertemplate: `<b>KV Arc: L${{String(br.layer).padStart(2, "0")}}H${{String(br.head).padStart(2, "0")}}</b><br>From [${{br.src_pos}}] ${{fmtTok(br.src_token)}}<br>attn=${{br.attn}}, ||w_OV||=${{br.ov_norm}}<extra></extra>`,
           scene: p.sceneId
         }});
+        if (!showTokOverlay) {{
+          traces.push({{
+            type: "scatter3d",
+            x: [p0[0]], y: [p0[1]], z: [p0[2]],
+            mode: "markers",
+            marker: {{ size: 4.5, color: entry.col, line: {{ color: "white", width: 1 }} }},
+            showlegend: false, hoverinfo: "skip", scene: p.sceneId
+          }});
+        }}
       }});
     }}
 
@@ -945,24 +962,42 @@ function renderDualSpheres() {{
   const layout = {{
     scene: sc1,
     scene2: sc2,
-    height: 575,
-    margin: {{ l: 8, r: 10, t: 46, b: 8 }},
+    height: 615,
+    margin: {{ l: 8, r: 74, t: 54, b: 68 }},
     paper_bgcolor: "white",
     uirevision: curCase,
-    legend: {{ orientation: "h", yanchor: "bottom", y: 1.01, xanchor: "left", x: 0.01, font: {{ size: 11.5 }} }},
+    legend: {{ orientation: "h", yanchor: "top", y: -0.02, xanchor: "center", x: 0.5, font: {{ size: 11.5 }} }},
     annotations: [
       {{
         text: `<b>Global PCA Subspace</b> (EVR ${{c.evr}}%)`,
-        x: 0.24, y: 0.99, xref: "paper", yref: "paper", showarrow: false, font: {{ size: 14, color: "#0f172a" }}
+        x: 0.24, y: 1.03, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: {{ size: 13.5, color: "#0f172a" }}
       }},
       {{
-        text: `<b>Centered Contrastive Subspace</b> (Final θ = ${{c.angle_contrast}}° to ${{fmtTok(c.target)}})`,
-        x: 0.76, y: 0.99, xref: "paper", yref: "paper", showarrow: false, font: {{ size: 14, color: "#0f172a" }}
+        text: `<b>Centered Contrastive Subspace</b> (Final θ = ${{c.angle_contrast}}° to ${{escHtml(fmtTok(c.target))}})`,
+        x: 0.76, y: 1.03, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: {{ size: 13.5, color: "#0f172a" }}
       }}
     ]
   }};
 
   Plotly.react("plotSphere", traces, layout, {{ responsive: true, displaylogo: false }});
+  renderLensCursor();
+}}
+
+function renderLensCursor() {{
+  const c = DATA[curCase];
+  const fl = showAblate ? c.fig_lens_ablate : c.fig_lens_native;
+  const maxIdx = Math.min(curStep, c.labels.length - 1);
+  const lay = JSON.parse(JSON.stringify(fl.layout));
+  if (maxIdx < c.labels.length - 1) {{
+    lay.shapes = [{{
+      type: "line",
+      x0: maxIdx, x1: maxIdx, y0: 0, y1: 1, yref: "paper",
+      line: {{ color: "#2563eb", width: 1.8, dash: "dot" }}
+    }}];
+  }} else {{
+    lay.shapes = [];
+  }}
+  Plotly.react("plotLens", fl.data, lay, {{ responsive: true, displaylogo: false }});
 }}
 
 function renderKVTab() {{
@@ -1022,6 +1057,7 @@ function renderKVTab() {{
       mode: "lines",
       line: {{ color: entry.col, width: bi === 0 ? 5.2 : 3.6 }},
       name: `L${{String(br.layer).padStart(2, "0")}}H${{String(br.head).padStart(2, "0")}} ← ${{fmtTok(br.src_token)}}`,
+      showlegend: false,
       hovertemplate: `<b>L${{String(br.layer).padStart(2, "0")}}H${{String(br.head).padStart(2, "0")}}</b><br>From [${{br.src_pos}}] ${{fmtTok(br.src_token)}}<br>attn=${{br.attn}}, ||w_OV||=${{br.ov_norm}}<extra></extra>`,
       scene: "scene"
     }});
@@ -1045,16 +1081,17 @@ function renderKVTab() {{
 
   const layout = {{
     scene: sc,
-    xaxis: {{ domain: [0.58, 0.99], title: "Layer", gridcolor: "#e2e8f0" }},
-    yaxis: {{ domain: [0.08, 0.90], title: "OV Injection Norm ||w_OV||", gridcolor: "#e2e8f0" }},
-    height: 560,
-    margin: {{ l: 10, r: 20, t: 48, b: 36 }},
+    xaxis: {{ domain: [0.58, 0.98], title: "Layer", gridcolor: "#e2e8f0" }},
+    yaxis: {{ domain: [0.08, 0.91], title: "OV Injection Norm ||w_OV||", gridcolor: "#e2e8f0" }},
+    height: 600,
+    margin: {{ l: 10, r: 24, t: 56, b: 92 }},
     paper_bgcolor: "white",
     plot_bgcolor: "white",
     uirevision: curCase,
+    legend: {{ orientation: "h", yanchor: "top", y: -0.10, xanchor: "center", x: 0.5, font: {{ size: 11.5 }} }},
     annotations: [
-      {{ text: "<b>Multi-Token Translucent Sphere &amp; KV-Cache Arcs</b>", x: 0.25, y: 0.99, xref: "paper", yref: "paper", showarrow: false, font: {{ size: 14 }} }},
-      {{ text: "<b>Per-Layer Cross-Token OV Injection Norm ||w_OV||</b>", x: 0.785, y: 0.99, xref: "paper", yref: "paper", showarrow: false, font: {{ size: 14 }} }}
+      {{ text: "<b>Multi-Token Translucent Sphere &amp; KV-Cache Arcs</b>", x: 0.25, y: 1.04, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: {{ size: 13.5 }} }},
+      {{ text: "<b>Per-Layer Cross-Token OV Injection Norm ||w_OV||</b>", x: 0.78, y: 1.04, yanchor: "bottom", xref: "paper", yref: "paper", showarrow: false, font: {{ size: 13.5 }} }}
     ]
   }};
   Plotly.react("plotKV", traces, layout, {{ responsive: true, displaylogo: false }});
@@ -1070,29 +1107,37 @@ function renderAll() {{
     `Overlay Causal Ablation (${{c.ablate_heads}}: ${{c.p_native}}% → ${{c.p_ablated}}%)`;
 
   document.getElementById("metricsBox").innerHTML = `
-    <div class="metric"><div class="k">Target P(${{c.target}})</div><div class="v" style="color:#dc2626">${{c.p_native}}%</div></div>
+    <div class="metric"><div class="k">Target P(${{escHtml(c.target)}})</div><div class="v" style="color:#dc2626">${{c.p_native}}%</div></div>
     <div class="metric"><div class="k">Contrastive Angle</div><div class="v" style="color:#2563eb">${{c.angle_contrast}}°</div></div>
-    <div class="metric"><div class="k">Top O-Head</div><div class="v">${{c.focus_head}}</div></div>
-    <div class="metric"><div class="k">Key Source (Attn)</div><div class="v">${{fmtTok(c.src_token)}} (${{c.src_attn}})</div></div>
+    <div class="metric"><div class="k">Top O-Head</div><div class="v">${{escHtml(c.focus_head)}}</div></div>
+    <div class="metric"><div class="k">Key Source (Attn)</div><div class="v">${{escHtml(fmtTok(c.src_token))}} (${{c.src_attn}})</div></div>
   `;
-  const preds = c.top_preds.map(p => `<code>${{p.token}}</code> (${{p.prob}}%)`).join(" · ");
+  const preds = c.top_preds.map(p => `<code>${{escHtml(p.token)}}</code> (${{p.prob}}%)`).join(" · ");
   document.getElementById("topPredsBox").innerHTML =
-    `<b>Top-5 Next Tokens:</b> ${{preds}}<br/><b>After Ablating <code>${{c.ablate_heads}}</code>:</b> P(<code>${{c.target}}</code>) drops <b>${{c.p_native}}% → ${{c.p_ablated}}%</b> (new Top-1: <code>${{c.new_top1}}</code>)`;
+    `<b>Top-5 Next Tokens:</b> ${{preds}}<br/><b>After Ablating <code>${{escHtml(c.ablate_heads)}}</code>:</b> P(<code>${{escHtml(c.target)}}</code>) drops <b>${{c.p_native}}% → ${{c.p_ablated}}%</b> (new Top-1: <code>${{escHtml(c.new_top1)}}</code>)`;
 
   document.getElementById("headsBody").innerHTML = c.top_heads.map(h =>
-    `<tr><td><b>${{h.head}}</b></td><td>${{h.delta >= 0 ? "+" : ""}}${{h.delta}}</td><td><code>${{h.src}}</code></td><td>${{h.attn}}</td></tr>`
+    `<tr><td><b>${{escHtml(h.head)}}</b></td><td>${{h.delta >= 0 ? "+" : ""}}${{h.delta}}</td><td><code>${{escHtml(h.src)}}</code></td><td>${{h.attn}}</td></tr>`
   ).join("");
 
   const cfg = {{ responsive: true, displaylogo: false }};
   if (curTab === "t1") {{
     renderDualSpheres();
-    const fl = showAblate ? c.fig_lens_ablate : c.fig_lens_native;
-    Plotly.react("plotLens", fl.data, fl.layout, cfg);
   }} else if (curTab === "t2") {{
     renderKVTab();
   }} else {{
     Plotly.react("plotBack", c.fig_back.data, c.fig_back.layout, cfg);
   }}
+  requestAnimationFrame(() => {{
+    if (curTab === "t1") {{
+      Plotly.Plots.resize("plotSphere");
+      Plotly.Plots.resize("plotLens");
+    }} else if (curTab === "t2") {{
+      Plotly.Plots.resize("plotKV");
+    }} else {{
+      Plotly.Plots.resize("plotBack");
+    }}
+  }});
 }}
 
 function stopPlay() {{
