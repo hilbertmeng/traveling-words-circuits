@@ -26,15 +26,21 @@ Built as the open-source companion to our deep-dive article ***"From Mechanistic
 
 ---
 
-## Visual Previews
+## Animated Walkthrough
 
-| 4-Layer Pre-RMSNorm Spherical Step | Global PCA vs. Centered Contrastive Subspace |
-| :---: | :---: |
-| ![Mechanism](assets/preview_mechanism_en.png) | ![Subspaces](assets/preview_subspaces_en.png) |
+> **Try it live**: [**Interactive 3D Translucent Hypersphere Explorer (GitHub Pages)**](https://hilbertmeng.github.io/traveling-words-circuits/) · [**Run Custom Prompts in Google Colab**](https://colab.research.google.com/github/hilbertmeng/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb)
 
-| Cross-Token KV-Cache Flow | Backward `O → V → Q → K` Attribution |
-| :---: | :---: |
-| ![KV Flow](assets/preview_kvflow_en.png) | ![Backward](assets/preview_backward_en.png) |
+### 1. Residual Write & Pre-RMSNorm Pull-Back on the Unit Hypersphere
+![4-Layer Pre-RMSNorm Spherical Step](assets/traveling_words_mechanism_en.gif)
+
+### 2. Global 3D PCA vs. Centered Contrastive Subspace (`SmolLM2-360M`)
+![Global PCA vs. Centered Contrastive Subspace](assets/smollm2_subspaces_en.gif)
+
+### 3. Multi-Token Trajectories & Cross-Token KV-Cache Flow
+![Cross-Token KV-Cache Flow](assets/smollm2_kvflow_en.gif)
+
+### 4. Exact RoPE-Aware Backward Circuit Attribution (`O → V → Q → K`)
+![Backward O -> V -> Q -> K Attribution](assets/backward_attribution_ovqk_en.gif)
 
 ---
 
@@ -91,7 +97,7 @@ traveling-words-circuits/
 │   └── render_backward_gif.py           # Backward O -> V -> Q -> K composition GIF/MP4 renderer
 ├── notebooks/
 │   └── smollm2_circuits_colab.ipynb     # End-to-end Google Colab notebook
-└── assets/                              # Preview images
+└── assets/                              # Full-width animated GIF walkthroughs for the README
 ```
 
 ---
