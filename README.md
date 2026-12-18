@@ -1,12 +1,16 @@
 # Traveling Words & Backward `O → V → Q → K` Circuits Visualizer
 
+[![Deep-Dive Blog](https://img.shields.io/badge/Deep--Dive%20Blog-From%20MI%20to%20LoomFormer-0f766e)](https://hilbertmeng.github.io/blog/from-mi-to-loomformer/)
 [![Interactive Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-2563eb)](https://hilbertmeng.github.io/traveling-words-circuits/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/hilbertmeng/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb)
+[![中文长文](https://img.shields.io/badge/知乎长文-中文版-0066ff)](https://zhuanlan.zhihu.com/p/2115910140461331687)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+
+> 📖 **Read the Full Deep-Dive Article**: [**From Mechanistic Interpretability to LoomFormer: Upgrading Transformer Circuits**](https://hilbertmeng.github.io/blog/from-mi-to-loomformer/) · [中文长文（知乎）](https://zhuanlan.zhihu.com/p/2115910140461331687) · [Author Homepage](https://hilbertmeng.github.io/)
 
 A lightweight, pure-PyTorch mechanistic interpretability toolkit for **Pre-RMSNorm Transformers** (default: [`HuggingFaceTB/SmolLM2-360M`](https://huggingface.co/HuggingFaceTB/SmolLM2-360M), runnable in seconds on CPU or free Colab T4).
 
-Built as the open-source companion to our deep-dive article ***"From Mechanistic Interpretability to LoomFormer"*** (Caiyun-AI).
+Built as the open-source companion to our deep-dive article [***"From Mechanistic Interpretability to LoomFormer"***](https://hilbertmeng.github.io/blog/from-mi-to-loomformer/) (Caiyun-AI).
 
 ---
 

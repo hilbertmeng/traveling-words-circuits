@@ -494,6 +494,7 @@ def build_html(data_json: str) -> str:
       </p>
     </div>
     <div class="links">
+      <a class="btn primary" id="blogBtn" target="_blank" rel="noopener" href="https://hilbertmeng.github.io/blog/from-mi-to-loomformer/">📖 Read Full Blog: From MI to LoomFormer</a>
       <a class="btn colab" id="colabBtn" target="_blank" rel="noopener" href="https://colab.research.google.com/github/hilbertmeng/traveling-words-circuits/blob/main/notebooks/smollm2_circuits_colab.ipynb">▶ Run Custom Prompts in Google Colab</a>
       <a class="btn" id="repoBtn" target="_blank" rel="noopener" href="https://github.com/hilbertmeng/traveling-words-circuits">GitHub Repo</a>
     </div>
